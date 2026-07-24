@@ -1,0 +1,41 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg: #F7F8FC;
+}
+
+html.dark {
+  --bg: #0B0F1A;
+}
+
+body {
+  background: var(--bg);
+  color: #0F172A;
+}
+
+html.dark body {
+  color: #E2E8F0;
+}
+
+.input {
+  width: 100%;
+  padding: 0.625rem 0.875rem;
+  border-radius: 0.75rem;
+  border: 1px solid #E2E8F0;
+  font-size: 0.875rem;
+  outline: none;
+  background: white;
+  transition: box-shadow 0.15s, border-color 0.15s;
+}
+.input:focus {
+  border-color: #60A5FA;
+  box-shadow: 0 0 0 3px rgba(96, 165, 250, 0.15);
+}
+
+html.dark .input {
+  background: #131826;
+  border-color: #232B3E;
+  color: #E2E8F0;
+}
