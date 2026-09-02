@@ -17,6 +17,7 @@ export interface Culte {
 export interface Presence {
   id: string;
   culteId: string;
+  date?: string;
   papas: number;
   mamans: number;
   jeunes: number;

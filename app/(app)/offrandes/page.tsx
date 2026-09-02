@@ -4,20 +4,20 @@ import { useEffect, useState } from "react";
 import { Plus, Wallet, Loader2 } from "lucide-react";
 import { BarChart, Bar, ResponsiveContainer, XAxis, YAxis, Tooltip, CartesianGrid } from "recharts";
 import { StatCard, SectionCard, Table, Field, RowActions } from "@/components/ui/primitives";
-import { monthlyOfferings } from "@/lib/mock-data";
 import { fmtMoney, fmtDate } from "@/lib/utils";
 import { Offrande, OffrandeType, MethodePaiement } from "@/lib/types";
-import { listOffrandes, createOffrande, deleteOffrande } from "@/lib/supabase/queries";
+import { listOffrandes, createOffrande, updateOffrande, deleteOffrande } from "@/lib/supabase/queries";
 import { useToast } from "@/contexts/toast-context";
 import { exportCSV } from "@/lib/export";
 
-const emptyForm = { type: "Offrande" as OffrandeType, montant: "", methode: "Espèces" as MethodePaiement };
+const emptyForm = { date: new Date().toISOString().slice(0, 10), type: "Offrande" as OffrandeType, montant: "", methode: "Espèces" as MethodePaiement };
 
 export default function OffrandesPage() {
   const { showToast } = useToast();
   const [offrandes, setOfferings] = useState<Offrande[]>([]);
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [form, setForm] = useState(emptyForm);
 
@@ -32,28 +32,58 @@ export default function OffrandesPage() {
   const today = new Date().toISOString().slice(0, 10);
   const todayTotal = offrandes.filter((o) => o.date === today).reduce((s, o) => s + o.montant, 0);
   const monthTotal = offrandes.reduce((s, o) => s + o.montant, 0);
-  const yearTotal = monthlyOfferings.reduce((s, m) => s + m.montant, 0);
+  const yearTotal = offrandes.reduce((s, o) => s + o.montant, 0);
+  const monthlyOfferings = offrandes.reduce<{ month: string; montant: number }[]>((months, offrande) => {
+    const month = offrande.date.slice(0, 7);
+    const existing = months.find((entry) => entry.month === month);
+    if (existing) existing.montant += offrande.montant;
+    else months.push({ month, montant: offrande.montant });
+    return months;
+  }, []).slice(-6);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setSaving(true);
     try {
-      const created = await createOffrande({
-        date: today,
-        type: form.type,
-        montant: Number(form.montant),
-        devise: "USD",
-        methode: form.methode,
-      });
-      setOfferings([created, ...offrandes]);
+      if (editingId) {
+        await updateOffrande(editingId, {
+          date: form.date,
+          type: form.type,
+          montant: Number(form.montant),
+          devise: "USD",
+          methode: form.methode,
+        });
+      } else {
+        await createOffrande({
+          date: form.date,
+          type: form.type,
+          montant: Number(form.montant),
+          devise: "USD",
+          methode: form.methode,
+        });
+      }
+      const refreshed = await listOffrandes();
+      setOfferings(refreshed);
       setForm(emptyForm);
+      setEditingId(null);
       setShowForm(false);
-      showToast("Offrande enregistrée avec succès.");
+      showToast(editingId ? "Offrande modifiée avec succès." : "Offrande enregistrée avec succès.");
     } catch (err: any) {
       showToast(`Erreur : ${err.message}`, "error");
     } finally {
       setSaving(false);
     }
+  }
+
+  function editOffrande(offrande: Offrande) {
+    setEditingId(offrande.id);
+    setForm({
+      date: offrande.date,
+      type: offrande.type,
+      montant: String(offrande.montant),
+      methode: offrande.methode,
+    });
+    setShowForm(true);
   }
 
   async function handleDelete(id: string) {
@@ -142,7 +172,7 @@ export default function OffrandesPage() {
         ) : (
           <Table
             head={["Date", "Type", "Montant", "Méthode", ""]}
-            rows={offrandes.map((o) => [fmtDate(o.date), o.type, fmtMoney(o.montant), o.methode, <RowActions key="a" onDelete={() => handleDelete(o.id)} />])}
+            rows={offrandes.map((o) => [fmtDate(o.date), o.type, fmtMoney(o.montant), o.methode, <RowActions key="a" onEdit={() => editOffrande(o)} onDelete={() => handleDelete(o.id)} />])}
           />
         )}
       </SectionCard>

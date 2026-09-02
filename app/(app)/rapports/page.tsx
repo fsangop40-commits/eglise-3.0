@@ -3,7 +3,7 @@
 import { FileBarChart2, Download, Loader2 } from "lucide-react";
 import { useState } from "react";
 import { fmtDate, fmtMoney } from "@/lib/utils";
-import { listCultes, listOffrandes } from "@/lib/supabase/queries";
+import { listCultes, listOffrandes, listPresences } from "@/lib/supabase/queries";
 import { exportCSV, exportXLSX, exportPDF } from "@/lib/export";
 import { useToast } from "@/contexts/toast-context";
 
@@ -27,13 +27,24 @@ export default function RapportsPage() {
         if (format === "Excel") await exportXLSX("rapport-financier", rows);
         if (format === "PDF")
           await exportPDF("Rapport financier", ["Date", "Type", "Montant", "Méthode"], offrandes.map((o) => [fmtDate(o.date), o.type, fmtMoney(o.montant), o.methode]));
-      } else {
+      } else if (reportKey === "cultes") {
         const cultes = await listCultes();
-        const rows = cultes.map((c) => ({ Date: fmtDate(c.date), Type: c.type, Thème: c.theme, Prédicateur: c.predicateur, Statut: c.statut }));
+        const rows = cultes.map((c) => ({ Date: fmtDate(c.date), Heure: c.heure, Type: c.type, Modérateur: c.moderateur, Prédicateur: c.predicateur, Thème: c.theme, Verset: c.verset ?? "", Description: c.description ?? "", Statut: c.statut }));
         if (format === "CSV") exportCSV("rapport-cultes", rows);
         if (format === "Excel") await exportXLSX("rapport-cultes", rows);
         if (format === "PDF")
-          await exportPDF("Rapport des cultes", ["Date", "Type", "Thème", "Prédicateur", "Statut"], cultes.map((c) => [fmtDate(c.date), c.type, c.theme, c.predicateur, c.statut]));
+          await exportPDF("Rapport des cultes", ["Date", "Heure", "Type", "Modérateur", "Prédicateur", "Thème", "Verset", "Description", "Statut"], cultes.map((c) => [fmtDate(c.date), c.heure, c.type, c.moderateur, c.predicateur, c.theme, c.verset ?? "", c.description ?? "", c.statut]));
+      } else {
+        const [cultes, presences] = await Promise.all([listCultes(), listPresences()]);
+        const culteById = new Map(cultes.map((culte) => [culte.id, culte]));
+        const rows = presences.map((p) => {
+          const culte = culteById.get(p.culteId);
+          const total = p.papas + p.mamans + p.jeunes + p.enfants + p.visiteurs;
+          return { Culte: culte?.theme ?? p.culteId, Date: culte ? fmtDate(culte.date) : "", Papas: p.papas, Mamans: p.mamans, Jeunes: p.jeunes, Enfants: p.enfants, Visiteurs: p.visiteurs, Total: total };
+        });
+        if (format === "CSV") exportCSV("rapport-presences", rows);
+        if (format === "Excel") await exportXLSX("rapport-presences", rows);
+        if (format === "PDF") await exportPDF("Rapport de présence", ["Culte", "Date", "Papas", "Mamans", "Jeunes", "Enfants", "Visiteurs", "Total"], rows.map((row) => [row.Culte, row.Date, row.Papas, row.Mamans, row.Jeunes, row.Enfants, row.Visiteurs, row.Total]));
       }
       showToast(`Export ${format} généré avec succès.`);
     } catch (err: any) {

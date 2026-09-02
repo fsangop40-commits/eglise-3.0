@@ -4,9 +4,15 @@ import { useState } from "react";
 import { usePathname } from "next/navigation";
 import { Menu, Bell, CheckCircle2, Sun, Moon, LogOut, ChevronDown } from "lucide-react";
 import { NAV } from "@/lib/nav";
-import { notifications } from "@/lib/mock-data";
 import { useTheme } from "@/contexts/theme-context";
 import { useAuth } from "@/contexts/auth-context";
+
+const notifications = [
+  { id: "1", texte: "Le culte de dimanche commence dans 2 heures", date: "il y a 5 min", lu: false },
+  { id: "2", texte: "Une nouvelle annonce a été publiée", date: "il y a 1 h", lu: false },
+  { id: "3", texte: "Les offrandes du jour ont été enregistrées", date: "il y a 3 h", lu: true },
+  { id: "4", texte: "Le rapport mensuel est disponible", date: "hier", lu: true },
+];
 
 export default function Header({ onOpenMobile }: { onOpenMobile: () => void }) {
   const pathname = usePathname();

@@ -14,7 +14,9 @@ export async function exportXLSX(filename: string, rows: Record<string, any>[]) 
   const worksheet = XLSX.utils.json_to_sheet(rows);
   const workbook = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(workbook, worksheet, "Données");
-  XLSX.writeFile(workbook, `${filename}.xlsx`);
+  const content = XLSX.write(workbook, { bookType: "xlsx", type: "array" });
+  const blob = new Blob([content], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+  downloadBlob(blob, `${filename}.xlsx`);
 }
 
 export async function exportPDF(title: string, head: string[], rows: (string | number)[][]) {

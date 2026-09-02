@@ -5,7 +5,7 @@ import { Search, Plus, Loader2 } from "lucide-react";
 import { SectionCard, Badge, Table, Field, RowActions } from "@/components/ui/primitives";
 import { fmtDate } from "@/lib/utils";
 import { Culte, CulteStatut, CulteType } from "@/lib/types";
-import { listCultes, createCulte, deleteCulte } from "@/lib/supabase/queries";
+import { listCultes, createCulte, updateCulte, deleteCulte } from "@/lib/supabase/queries";
 import { useToast } from "@/contexts/toast-context";
 
 const emptyForm = {
@@ -27,6 +27,7 @@ export default function CultesPage() {
   const [search, setSearch] = useState("");
   const [showForm, setShowForm] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState(emptyForm);
 
   useEffect(() => {
@@ -45,16 +46,34 @@ export default function CultesPage() {
     e.preventDefault();
     setSaving(true);
     try {
-      const created = await createCulte(form);
-      setCultes([created, ...cultes]);
+      const saved = editingId ? await updateCulte(editingId, form) : await createCulte(form);
+      const refreshed = await listCultes();
+      setCultes(refreshed);
       setForm(emptyForm);
+      setEditingId(null);
       setShowForm(false);
-      showToast("Culte enregistré avec succès.");
+      showToast(editingId ? "Culte modifié avec succès." : "Culte enregistré avec succès.");
     } catch (err: any) {
       showToast(`Erreur : ${err.message}`, "error");
     } finally {
       setSaving(false);
     }
+  }
+
+  function editCulte(culte: Culte) {
+    setEditingId(culte.id);
+    setForm({
+      date: culte.date,
+      heure: culte.heure,
+      type: culte.type,
+      moderateur: culte.moderateur,
+      predicateur: culte.predicateur,
+      theme: culte.theme,
+      verset: culte.verset ?? "",
+      description: culte.description ?? "",
+      statut: culte.statut,
+    });
+    setShowForm(true);
   }
 
   async function handleDelete(id: string) {
@@ -89,7 +108,7 @@ export default function CultesPage() {
       </div>
 
       {showForm && (
-        <SectionCard title="Nouveau culte">
+          <SectionCard title={editingId ? "Modifier le culte" : "Nouveau culte"}>
           <form onSubmit={submit} className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <Field label="Date">
               <input required type="date" value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} className="input" />
@@ -120,11 +139,11 @@ export default function CultesPage() {
               <textarea value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} className="input min-h-[80px]" />
             </Field>
             <div className="md:col-span-3 flex justify-end gap-2 pt-2">
-              <button type="button" onClick={() => setShowForm(false)} className="px-4 py-2 rounded-xl text-sm font-semibold text-slate-500 hover:bg-slate-50">
+              <button type="button" onClick={() => { setShowForm(false); setEditingId(null); setForm(emptyForm); }} className="px-4 py-2 rounded-xl text-sm font-semibold text-slate-500 hover:bg-slate-50">
                 Annuler
               </button>
               <button disabled={saving} className="px-4 py-2 rounded-xl text-sm font-semibold text-white bg-gradient-to-r from-blue-600 to-violet-600 disabled:opacity-60">
-                {saving ? "Enregistrement..." : "Enregistrer"}
+                {saving ? "Enregistrement..." : editingId ? "Modifier" : "Enregistrer"}
               </button>
             </div>
           </form>
@@ -151,7 +170,7 @@ export default function CultesPage() {
               <RowActions
                 key="a"
                 onView={() => alert(`${c.theme}\n\n${c.description || "Pas de description."}\n\nVerset : ${c.verset || "—"}`)}
-                onEdit={() => showToast("Édition à venir dans une prochaine version.", "info")}
+                onEdit={() => editCulte(c)}
                 onDelete={() => handleDelete(c.id)}
               />,
             ])}

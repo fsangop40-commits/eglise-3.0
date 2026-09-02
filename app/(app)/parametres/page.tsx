@@ -2,9 +2,16 @@
 
 import { ChevronRight } from "lucide-react";
 import { SectionCard } from "@/components/ui/primitives";
-import { roles } from "@/lib/mock-data";
 import { useTheme } from "@/contexts/theme-context";
 import { useAuth } from "@/contexts/auth-context";
+
+const roles = [
+  { name: "Administrateur", desc: "Accès complet à tous les modules et paramètres" },
+  { name: "Pasteur", desc: "Accès aux cultes, membres, rapports et annonces" },
+  { name: "Trésorier", desc: "Accès aux offrandes et rapports financiers" },
+  { name: "Secrétaire", desc: "Gestion des membres, cultes et annonces" },
+  { name: "Lecteur", desc: "Consultation uniquement, aucune modification" },
+];
 
 export default function ParametresPage() {
   const { theme, toggleTheme } = useTheme();

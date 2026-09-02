@@ -7,10 +7,9 @@ import {
   XAxis, YAxis, Tooltip, CartesianGrid, PieChart, Pie, Cell,
 } from "recharts";
 import { StatCard, SectionCard, Badge } from "@/components/ui/primitives";
-import { weeklyAttendance, monthlyOfferings, demographics } from "@/lib/mock-data";
 import { fmtMoney, fmtDate } from "@/lib/utils";
-import { listCultes, listOffrandes, listAnnonces, listMembres } from "@/lib/supabase/queries";
-import { Culte, Offrande, Annonce, Membre } from "@/lib/types";
+import { listCultes, listOffrandes, listAnnonces, listMembres, listPresences } from "@/lib/supabase/queries";
+import { Culte, Offrande, Annonce, Membre, Presence } from "@/lib/types";
 import { useToast } from "@/contexts/toast-context";
 
 export default function DashboardPage() {
@@ -19,15 +18,17 @@ export default function DashboardPage() {
   const [offrandes, setOffrandes] = useState<Offrande[]>([]);
   const [annonces, setAnnonces] = useState<Annonce[]>([]);
   const [membres, setMembres] = useState<Membre[]>([]);
+  const [presences, setPresences] = useState<Presence[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    Promise.all([listCultes(), listOffrandes(), listAnnonces(), listMembres()])
-      .then(([c, o, a, m]) => {
+    Promise.all([listCultes(), listOffrandes(), listAnnonces(), listMembres(), listPresences()])
+      .then(([c, o, a, m, p]) => {
         setCultes(c);
         setOffrandes(o);
         setAnnonces(a);
         setMembres(m);
+        setPresences(p);
       })
       .catch((e) => showToast(`Erreur de chargement : ${e.message}`, "error"))
       .finally(() => setLoading(false));
@@ -44,6 +45,21 @@ export default function DashboardPage() {
 
   const urgent = annonces.filter((a) => a.priorite === "Urgente");
   const actifs = membres.filter((m) => m.statut === "Actif").length;
+  const weeklyAttendance = presences.map((p) => ({ week: cultes.find((c) => c.id === p.culteId)?.date ?? p.culteId, presents: p.papas + p.mamans + p.jeunes + p.enfants + p.visiteurs })).slice(0, 8).reverse();
+  const demographics = [
+    { name: "Papas", value: presences.reduce((sum, p) => sum + p.papas, 0), color: "#4F6EF7" },
+    { name: "Mamans", value: presences.reduce((sum, p) => sum + p.mamans, 0), color: "#8B5CF6" },
+    { name: "Jeunes", value: presences.reduce((sum, p) => sum + p.jeunes, 0), color: "#14B8A6" },
+    { name: "Enfants", value: presences.reduce((sum, p) => sum + p.enfants, 0), color: "#F59E0B" },
+    { name: "Visiteurs", value: presences.reduce((sum, p) => sum + p.visiteurs, 0), color: "#EC4899" },
+  ];
+  const monthlyOfferings = offrandes.reduce<{ month: string; montant: number }[]>((months, offrande) => {
+    const month = offrande.date.slice(0, 7);
+    const current = months.find((entry) => entry.month === month);
+    if (current) current.montant += offrande.montant;
+    else months.push({ month, montant: offrande.montant });
+    return months;
+  }, []).slice(-6);
 
   return (
     <div className="space-y-6">
